@@ -1,0 +1,8 @@
+# Made in Blockbench 5.2.4
+newmtl m_7ea48aee-9336-5078-c16e-d9debe146bde
+map_Kd stageTexture.png
+newmtl m_294d954b-f060-a77b-48a0-b9722192ff56
+map_Kd Top PillarTexture.png
+newmtl m_da07efa6-1b59-688d-193a-c31f0f544dfb
+map_Kd pillarTexture.png
+newmtl none

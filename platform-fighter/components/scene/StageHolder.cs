@@ -25,6 +25,8 @@ public partial class StageHolder : Node3D
     public void LoadStage(StageId stageId)
     {
         data = Stages.Get(stageId);
+        Node3D model = StageFiles.LoadModel(stageId, data.Model);
+        if (model != null) AddChild(model);
         for (int i = 0; i < data.Blocks.Count; i++)
         {
             StageBlock block = data.Blocks[i];
@@ -36,11 +38,12 @@ public partial class StageHolder : Node3D
                 isStatic = true,
                 Layer = block.Platform ? CollisionLayers.Platforms : CollisionLayers.Stage,
                 oneWay = block.Platform,
-                // The mesh already shows it
+                // The box mesh or the stage's model already shows it
                 renderShape = false,
             };
             blockObject.SimTransform.LocalPosition = block.Center;
-            blockObject.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = block.Size.ToVector3(BlockDepth) } });
+            // Still drawn when the model couldn't be loaded, so a block is never invisible by accident
+            if (model == null || !block.HideBox) blockObject.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = block.Size.ToVector3(BlockDepth) } });
             AddChild(blockObject);
         }
     }

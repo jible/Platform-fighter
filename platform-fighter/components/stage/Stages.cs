@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Godot;
 
 // Small value for passing a stage choice around (stage select, match setup, netplay)
 public enum StageId
@@ -17,6 +18,17 @@ public class StageData
     public List<DMVector> SpawnPoints = new();
     // Characters outside this die. Should sit just past what the camera shows
     public StagePerimeter Perimeter;
+    // Null draws the stage as just its blocks
+    public StageModel Model;
+}
+
+// What the stage looks like. Display only, so it uses floats and never affects the simulation
+public class StageModel
+{
+    // A model in the stage's own folder, with its extension
+    public string File = "";
+    public Vector3 Position;
+    public Vector3 Scale = Vector3.One;
 }
 
 // The bottom left and top right corners of a box in world space
@@ -45,6 +57,8 @@ public class StageBlock
     public DMVector Size;
     // Only stops characters landing on it from above, and holding down falls through
     public bool Platform;
+    // For blocks the stage's model already shows. Ignored when the stage has no model
+    public bool HideBox;
 
     // For the JSON reader
     public StageBlock() { }

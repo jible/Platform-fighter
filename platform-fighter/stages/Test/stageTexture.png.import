@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://br2fwdyprah3t"
-path="res://.godot/imported/player_ss1.png-803e85b0cdea34712b2decc868cab7a0.ctex"
+uid="uid://dajkfv2xpbyyr"
+path="res://.godot/imported/stageTexture.png-c754076f15399d4038a592a4d12dc8b6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/spritesheets/player_ss1.png"
-dest_files=["res://.godot/imported/player_ss1.png-803e85b0cdea34712b2decc868cab7a0.ctex"]
+source_file="res://stages/Test/stageTexture.png"
+dest_files=["res://.godot/imported/stageTexture.png-c754076f15399d4038a592a4d12dc8b6.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

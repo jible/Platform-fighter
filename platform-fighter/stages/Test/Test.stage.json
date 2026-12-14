@@ -10,7 +10,8 @@
         "x": 30,
         "y": 1
       },
-      "Platform": false
+      "Platform": false,
+      "HideBox": true
     },
     {
       "Name": "Plat2",
@@ -22,7 +23,8 @@
         "x": 4,
         "y": 0.3
       },
-      "Platform": true
+      "Platform": true,
+      "HideBox": false
     },
     {
       "Name": "Plat1",
@@ -34,7 +36,8 @@
         "x": 4,
         "y": 0.3
       },
-      "Platform": true
+      "Platform": true,
+      "HideBox": false
     }
   ],
   "SpawnPoints": [
@@ -63,6 +66,19 @@
     "Max": {
       "x": 32,
       "y": 16
+    }
+  },
+  "Model": {
+    "File": "placeHolderStageJuxtopposed.obj",
+    "Position": {
+      "X": 0.0,
+      "Y": -14.5,
+      "Z": 0.0
+    },
+    "Scale": {
+      "X": 30.0,
+      "Y": 30.0,
+      "Z": 23.0
     }
   }
 }
