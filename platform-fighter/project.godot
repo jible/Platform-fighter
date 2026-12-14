@@ -18,7 +18,7 @@ config/name="platform fighter"
 run/main_scene="uid://cq0kkekwdufu8"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=60
-config/icon="res://assets/images/icon.svg"
+config/icon="res://assets/shared/icon.svg"
 
 [autoload]
 

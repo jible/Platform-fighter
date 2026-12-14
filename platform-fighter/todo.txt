@@ -1,4 +1,5 @@
 TODO:
+- Online multiplayer: plan and settled design in docs/online-multiplayer.md
 - Buffer System:
 	
 
