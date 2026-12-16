@@ -6,11 +6,11 @@ using System.Collections.Generic;
 // Turns real time into ticks and handles rollback, while what a tick actually does is the step handed in when it's built.
 // Rolls back when the input manager gets remote inputs for a tick that already ran, and checks for desyncs
 // by sending hashes of the rollback state from the client to the host.
-// Hooks into the network manager, so Dispose it when the match ends
+// Listens to Net, so Dispose it when the match ends
 public class TickManager : IDisposable
 {
     // Ticks of rollback state kept. Tick numbers wrap around this, see GetStateKey
-    public static int MaxTicks => NetworkManager.MAX_ROLLBACK_FRAMES;
+    public const int MaxTicks = 50;
     // Gameplay values are per second, this converts them to per tick
     public const int TicksPerSecond = 60;
     private const double TickDuration = 1.0 / TicksPerSecond;
@@ -27,23 +27,24 @@ public class TickManager : IDisposable
     private readonly Action step;
     // Hashes the client sent for confirmed ticks, checked against the host's own on the next tick
     private readonly List<byte[]> peerGameHashes = new();
-    private readonly NetworkManager.FastMessageReceivedEventHandler onFastMessage;
 
     public TickManager(InputManager inputManager, Action step)
     {
         this.inputManager = inputManager;
         this.step = step;
-        onFastMessage = (messageType, messageData, sender) =>
-        {
-            if (messageType != (int)NetworkManager.FastNetworkMessageType.ShowHash) return;
-            peerGameHashes.Add(messageData);
-        };
-        NetworkManager.GlobalInstance.FastMessageReceived += onFastMessage;
+        Net.MessageReceived += OnMessage;
     }
 
     public void Dispose()
     {
-        NetworkManager.GlobalInstance.FastMessageReceived -= onFastMessage;
+        Net.MessageReceived -= OnMessage;
+    }
+
+    private void OnMessage(NetMessageType type, NetPeerId sender, ReadOnlySpan<byte> payload)
+    {
+        if (type != NetMessageType.StateHash || payload.Length < 8) return;
+        // The payload is only valid during this call, so keep a copy for the next tick
+        peerGameHashes.Add(payload.ToArray());
     }
 
     // Index into the rollback buffers for a tick. Handles negative ticks, like the one before tick 0
@@ -83,7 +84,7 @@ public class TickManager : IDisposable
         }
 
         inputManager.SerializeCurrentControllerState(CurrentTick);
-        if (NetworkManager.GlobalInstance.connectionType != NetworkManager.ConnectionType.DISCONNECTED)
+        if (Net.IsOnline)
         {
             inputManager.PredictRemoteInputs(CurrentTick);
         }
@@ -94,11 +95,11 @@ public class TickManager : IDisposable
         int? safeTick = inputManager.GetLatestConfirmedFrame();
         if (safeTick != null)
         {
-            if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.CLIENT)
+            if (Net.IsClient)
             {
                 SendSafeHash((int)safeTick);
             }
-            else if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.HOST)
+            else if (Net.IsHost)
             {
                 CompareHashes();
             }
@@ -132,12 +133,11 @@ public class TickManager : IDisposable
     {
         int gameHash = GetGameHash(targetTick);
 
-        int targetId = (int)MultiplayerPeer.TargetPeerServer;
         byte[] gameBytes = new byte[4 + 4]; // 4 for the tick and 4 for the hash
         BinaryPrimitives.WriteUInt32LittleEndian(gameBytes.AsSpan(0, 4), (uint)targetTick);
         BinaryPrimitives.WriteUInt32LittleEndian(gameBytes.AsSpan(4, 4), (uint)gameHash);
 
-        NetworkManager.GlobalInstance.SendFastMessage(NetworkManager.FastNetworkMessageType.ShowHash, gameBytes, targetId);
+        Net.Session.SendToHost(NetMessageType.StateHash, gameBytes);
     }
 
     private void CompareHashes()

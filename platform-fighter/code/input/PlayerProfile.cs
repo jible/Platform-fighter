@@ -22,7 +22,8 @@ public partial class PlayerProfile : Resource
     public CharacterId Character = CharacterId.Platty;
 
     public int InputDeviceNumber = -1;
-    public int RemotePeerID = -1;
+    // The machine this player plays on. None for players on this machine when hosting or offline
+    public NetPeerId RemotePeer = NetPeerId.None;
 
 
 
@@ -31,12 +32,12 @@ public partial class PlayerProfile : Resource
 
     public Node Instance;
 
-    public void Configure(int _PlayerNumber, int _InputDeviceNumber, ControllerTypes _ControllerType, int _RemotePeerId = -1)
+    public void Configure(int _PlayerNumber, int _InputDeviceNumber, ControllerTypes _ControllerType, NetPeerId _RemotePeer = default)
     {
         PlayerNumber = _PlayerNumber;
         InputDeviceNumber = _InputDeviceNumber;
         ControllerType = _ControllerType;
-        RemotePeerID = _RemotePeerId;
+        RemotePeer = _RemotePeer;
         UseDefaultTag();
     }
 

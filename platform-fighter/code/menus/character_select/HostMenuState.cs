@@ -17,7 +17,7 @@ public class HostMenuState: CharSelectMenuState
                 PlayerManager.GlobalInstance.AttemptAddPlayer(inputEvent);
             }  else if (inputEvent.IsActionPressed("start"))
             {
-                NetworkManager.GlobalInstance.SendMessage(NetworkManager.NetworkMessageType.EnterMatch, null);
+                Net.Session.SendToAll(NetMessageType.EnterMatch);
                 charSelectScene.GoToPlayScene();
             }
         }

@@ -19,7 +19,7 @@ public class ClientMenuState: CharSelectMenuState
             if (inputEvent.IsActionPressed("debug_ready") && PlayerNumber == -1 && !CheckIfQueued(inputEvent))
             {
                 PlayerManager.GlobalInstance.QueueController(inputEvent);
-                NetworkManager.GlobalInstance.SendMessage(NetworkManager.NetworkMessageType.RequestAddPlayer, null);
+                Net.Session.SendToHost(NetMessageType.RequestAddPlayer);
 
             }
         }
@@ -38,9 +38,9 @@ public class ClientMenuState: CharSelectMenuState
             base.Ready();
         }
 
-        public override void OnNetworkMessageReceived(NetworkManager.NetworkMessageType messageType, Godot.Collections.Dictionary MessageData)
+        public override void OnNetworkMessageReceived(NetMessageType messageType, NetPeerId sender, ReadOnlySpan<byte> payload)
         {
-            if (messageType == NetworkManager.NetworkMessageType.EnterMatch)
+            if (messageType == NetMessageType.EnterMatch)
             {
                 // RollbackManager.GloablInstance.JoinRollback();
                 charSelectScene.GoToPlayScene();

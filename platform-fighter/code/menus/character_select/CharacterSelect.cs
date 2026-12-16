@@ -10,28 +10,36 @@ public partial class CharacterSelect : Control
     [Export] VBoxContainer CharacterLabels;
     public Dictionary <int, Label> Labels = [];
     private string PlayScenePath = "uid://t16aulelxjm1";
-    private Dictionary<NetworkManager.ConnectionType,CharSelectMenuState> ConnectionTypeToState;
+    private CharSelectMenuState offlineState, hostState, clientState;
+    // Checked each time, so leaving the lobby mid-select drops back to offline behaviour
+    private CharSelectMenuState CurrentState => Net.IsHost ? hostState : Net.IsClient ? clientState : offlineState;
 
     public override void _Ready()
     {
-        ConnectionTypeToState= new()
-        {
-            {NetworkManager.ConnectionType.DISCONNECTED, new OfflineMenuState(this)},
-            {NetworkManager.ConnectionType.HOST, new HostMenuState(this)},
-            {NetworkManager.ConnectionType.CLIENT, new ClientMenuState(this)},
-        };
+        offlineState = new OfflineMenuState(this);
+        hostState = new HostMenuState(this);
+        clientState = new ClientMenuState(this);
 
-        ConnectionTypeToState[NetworkManager.GlobalInstance.connectionType].Ready();
+        CurrentState.Ready();
 
         PopulateUI();
         
         MessageHolder.Text = "Press R to ready";
         PlayerManager.GlobalInstance.PlayerAdded += OnPlayerAdded;
         PlayerManager.GlobalInstance.PlayerRemoved += OnPlayerRemoved;
-        NetworkManager.GlobalInstance.MessageReceived += (messageType,messageData,Sender) => {
-            ConnectionTypeToState[NetworkManager.GlobalInstance.connectionType].OnNetworkMessageReceived((NetworkManager.NetworkMessageType)messageType, messageData);
-        };
+        Net.MessageReceived += OnNetMessage;
+    }
 
+    public override void _ExitTree()
+    {
+        PlayerManager.GlobalInstance.PlayerAdded -= OnPlayerAdded;
+        PlayerManager.GlobalInstance.PlayerRemoved -= OnPlayerRemoved;
+        Net.MessageReceived -= OnNetMessage;
+    }
+
+    private void OnNetMessage(NetMessageType type, NetPeerId sender, ReadOnlySpan<byte> payload)
+    {
+        CurrentState.OnNetworkMessageReceived(type, sender, payload);
     }
 
     public void PopulateUI()
@@ -45,7 +53,7 @@ public partial class CharacterSelect : Control
 
     public override void _Input(InputEvent @event )
     {
-        ConnectionTypeToState[NetworkManager.GlobalInstance.connectionType].HandleInput(@event);
+        CurrentState.HandleInput(@event);
 
     }
 
@@ -59,7 +67,7 @@ public partial class CharacterSelect : Control
     {
         GD.Print("playerAdded", PlayerNumber);
 
-        ConnectionTypeToState[NetworkManager.GlobalInstance.connectionType].OnPlayerAdded(PlayerNumber);
+        CurrentState.OnPlayerAdded(PlayerNumber);
 
         Label NewLabel = new();
         CharacterLabels.AddChild(NewLabel);

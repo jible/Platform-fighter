@@ -15,15 +15,17 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="platform fighter"
-run/main_scene="uid://cq0kkekwdufu8"
+run/main_scene="res://code/menus/IntroSplash.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=60
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
 config/icon="res://assets/shared/icon.svg"
 
 [autoload]
 
 GlobalResources="*uid://csf2dxhknjg6m"
-NetworkManager="*uid://d3ni3and6p2q1"
+NetPump="*res://code/net/NetPump.cs"
 PlayerManager="*uid://q4w1p8f8b6rb"
 
 [display]

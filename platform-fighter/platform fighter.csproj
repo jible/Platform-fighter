@@ -4,8 +4,41 @@
     <TargetFramework Condition=" '$(GodotTargetPlatform)' == 'android' ">net9.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>platformfighter</RootNamespace>
+    <!-- Steam hands over packets as raw pointers, see code/net/steam/SteamTransport.cs -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Archived code, kept for reference only -->
+    <Compile Remove="archive/**" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <!--
+    Steamworks.NET is compiled from source (thirdparty/Steamworks.NET) instead of from NuGet: the NuGet
+    package's 64-bit DLLs are x64-only and won't load on Apple Silicon. These pick the native library name
+    and Steam's struct packing for the OS. GodotTargetPlatform is this machine's OS in the editor, and the
+    target OS when exporting.
+  -->
+  <PropertyGroup>
+    <DefineConstants Condition=" '$(GodotTargetPlatform)' == 'windows' ">$(DefineConstants);STEAMWORKS_WIN;STEAMWORKS_X64</DefineConstants>
+    <DefineConstants Condition=" '$(GodotTargetPlatform)' == 'macos' or '$(GodotTargetPlatform)' == 'linuxbsd' ">$(DefineConstants);STEAMWORKS_LIN_OSX;STEAMWORKS_X64</DefineConstants>
+  </PropertyGroup>
+
+  <!--
+    Steam's own native library, from the Steamworks SDK (sdk/redistributable_bin).
+    Copied next to the game's DLL, in the editor and in exports. Skipped until the file is added.
+  -->
+  <ItemGroup>
+    <None Include="native/steam/win64/steam_api64.dll" Link="steam_api64.dll"
+          Condition=" '$(GodotTargetPlatform)' == 'windows' and Exists('native/steam/win64/steam_api64.dll') "
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="native/steam/osx/libsteam_api.dylib" Link="libsteam_api.dylib"
+          Condition=" '$(GodotTargetPlatform)' == 'macos' and Exists('native/steam/osx/libsteam_api.dylib') "
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="native/steam/linux64/libsteam_api.so" Link="libsteam_api.so"
+          Condition=" '$(GodotTargetPlatform)' == 'linuxbsd' and Exists('native/steam/linux64/libsteam_api.so') "
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

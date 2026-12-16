@@ -55,8 +55,8 @@ public partial class PlayerManager : Node
         }
     }
 
-    // This function is for the network manager to add players from other systems.
-    public void OverrideAddPlayer(int PlayerNumber, int PeerId, bool IsLocal)
+    // For LobbySync, to fill slots the host assigned.
+    public void OverrideAddPlayer(int PlayerNumber, NetPeerId PeerId, bool IsLocal)
     {
         int DeviceNumber = -1;
         PlayerProfile.ControllerTypes ControllerType = PlayerProfile.ControllerTypes.REMOTE_PLAYER;
@@ -89,7 +89,7 @@ public partial class PlayerManager : Node
     }
 
     // Method for host
-    public void AttemptAddRemotePlayer(int RemotePlayerPeerID)
+    public void AttemptAddRemotePlayer(NetPeerId RemotePlayerPeerID)
     {
         int PlayerNumber = GetFreePlayerNumber();
         if (PlayerNumber == -1) {

@@ -111,8 +111,7 @@ public partial class PlayManager : Node3D
         MatchEnded?.Invoke(Results);
 
         // The local select can't show remote players, so online matches go back to the online one
-        bool isOnline = NetworkManager.GlobalInstance.connectionType != NetworkManager.ConnectionType.DISCONNECTED;
-        GetTree().ChangeSceneToFile(isOnline ? OnlineCharacterSelectScenePath : LocalCharacterSelectScenePath);
+        GetTree().ChangeSceneToFile(Net.IsOnline ? OnlineCharacterSelectScenePath : LocalCharacterSelectScenePath);
     }
 
     public override void _ExitTree()

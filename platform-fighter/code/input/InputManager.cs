@@ -36,8 +36,8 @@ public partial class InputManager : Node
     public override void _Ready()
     {
         playerManager = PlayerManager.GlobalInstance;
-        AllControllerStates = new ControllerState[NetworkManager.MAX_ROLLBACK_FRAMES][];
-        for (int Frame = 0; Frame <NetworkManager.MAX_ROLLBACK_FRAMES; Frame++)
+        AllControllerStates = new ControllerState[TickManager.MaxTicks][];
+        for (int Frame = 0; Frame < TickManager.MaxTicks; Frame++)
         {
             AllControllerStates[Frame] = new ControllerState[PlayerManager.MaxPlayerCount];
             for (int PlayerNumber = 0; PlayerNumber < PlayerManager.MaxPlayerCount; PlayerNumber++)
@@ -51,13 +51,17 @@ public partial class InputManager : Node
             LatestReceivedFrame[PlayerNumber] = null;
         }
 
-        NetworkManager.GlobalInstance.FastMessageReceived += (MessageType, MessageData, Sender) =>
-        {
-            if ((NetworkManager.FastNetworkMessageType) MessageType == NetworkManager.FastNetworkMessageType.Input)
-            {
-                ApplyPeerInput(MessageData, Sender);
-            }
-        };
+        Net.MessageReceived += OnMessage;
+    }
+
+    public override void _ExitTree()
+    {
+        Net.MessageReceived -= OnMessage;
+    }
+
+    private void OnMessage(NetMessageType type, NetPeerId sender, ReadOnlySpan<byte> payload)
+    {
+        if (type == NetMessageType.Input) ApplyPeerInput(payload, sender);
     }
 
     public int? GetLatestConfirmedFrame()
@@ -93,12 +97,13 @@ public partial class InputManager : Node
         }
 
         // Once the current controller states have been serialized, send them to the other players
-        if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.DISCONNECTED) return;
+        if (!Net.IsOnline) return;
         // As of now, just send the message on the host. in the future it may be better to change this to wait
         // Until client packets have been received, but honestly its probably fine just sending them since 
         // the controller array stores whatever it thinks is right at this moment.
-        int TargetId = (int)((NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.HOST) ? MultiplayerPeer.TargetPeerBroadcast : MultiplayerPeer.TargetPeerServer);
-        NetworkManager.GlobalInstance.SendFastMessage(NetworkManager.FastNetworkMessageType.Input, EncodeInputs(Tick), TargetId);
+        byte[] inputs = EncodeInputs(Tick);
+        if (Net.IsHost) Net.Session.SendToAll(NetMessageType.Input, inputs);
+        else Net.Session.SendToHost(NetMessageType.Input, inputs);
     }
 
     // Keyboard players only read their tag's keys, since Godot treats every keyboard as one device.
@@ -198,7 +203,7 @@ public partial class InputManager : Node
             if (CurrentPlayer == null) continue;
 
             // The host should encode all players
-            if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.HOST)
+            if (Net.IsHost)
             {
                 PlayersToEncode.Add(j);
                 continue;
@@ -230,7 +235,7 @@ public partial class InputManager : Node
         return Output;
     }
 
-    public void ApplyPeerInput(byte[] InputData, int Sender)
+    public void ApplyPeerInput(ReadOnlySpan<byte> InputData, NetPeerId Sender)
     {
         // This method is parsing the last "FramesOfInputs" inputs from another machine and 
         // it will apply those inputs to whatever players aren't on this machine
@@ -252,25 +257,26 @@ public partial class InputManager : Node
         */
 
         // Decode the starting frame. It is the first 4 bytes of the message, making a uint32
+        if (InputData.Length < 4) return;
         int StartFrame = (int)BinaryPrimitives.ReadUInt32LittleEndian(InputData[..4]);
 
         // find what controllers you are listening for by itterating through 
         // all players and seeing which ones correspond to the given Sender ID 
         // keep a list of those player numbers
         List<int> RemotePlayersSent = [];
-        if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.HOST)
+        if (Net.IsHost)
         {
             foreach (var player in PlayerManager.GlobalInstance.AllPlayers)
             {
                 if (player == null) continue;
-                if (player.RemotePeerID == Sender)
+                if (player.RemotePeer == Sender)
                 {
                     RemotePlayersSent.Add(player.PlayerNumber);
                 }
             }
         }
 
-        if (NetworkManager.GlobalInstance.connectionType == NetworkManager.ConnectionType.CLIENT)
+        if (Net.IsClient)
         {
             foreach (var player in PlayerManager.GlobalInstance.AllPlayers)
             {
@@ -282,10 +288,11 @@ public partial class InputManager : Node
 
 
         int MaxBytes = RemotePlayersSent.Count * PacketBytesPerPlayer; 
-        // Check if there are fewer bytes than expected
-        if (MaxBytes != RemotePlayersSent.Count * ControllerState.EncodedSize * FramesOfInputsToSend)
+        // Packets come from another machine, so never trust their size
+        if (InputData.Length != 4 + MaxBytes)
         {
-            GD.PushError("Received Input Data that does not fit format");
+            GD.PushError($"Received input packet of {InputData.Length} bytes, expected {4 + MaxBytes}");
+            return;
         }
 
         int EndFrame = StartFrame + FramesOfInputsToSend - 1;
@@ -302,7 +309,7 @@ public partial class InputManager : Node
                     ByteIndex += ControllerState.EncodedSize;
                     continue;
                 }
-                byte[] ControllerStateBytes = InputData[ByteIndex .. (ByteIndex+ControllerState.EncodedSize)]; // assuming the end is not inclusive
+                byte[] ControllerStateBytes = InputData[ByteIndex .. (ByteIndex+ControllerState.EncodedSize)].ToArray();
                 ByteIndex += ControllerState.EncodedSize;
 
                 // Check if there is a diff

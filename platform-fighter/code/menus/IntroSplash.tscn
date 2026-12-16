@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://code/menus/IntroSplash.cs" id="1_intro"]
+[ext_resource type="Texture2D" uid="uid://bs27ci2yjxo5q" path="res://assets/shared/jibleIntro.png" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="frame_0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(100, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(200, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(300, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(400, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_5"]
+atlas = ExtResource("2_sheet")
+region = Rect2(500, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_6"]
+atlas = ExtResource("2_sheet")
+region = Rect2(600, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_7"]
+atlas = ExtResource("2_sheet")
+region = Rect2(700, 0, 100, 100)
+
+[sub_resource type="AtlasTexture" id="frame_8"]
+atlas = ExtResource("2_sheet")
+region = Rect2(800, 0, 100, 100)
+
+[sub_resource type="SpriteFrames" id="intro_frames"]
+animations = [{
+"frames": [{
+"duration": 3.0,
+"texture": SubResource("frame_0")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_1")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_2")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_3")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_4")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_5")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_6")
+}, {
+"duration": 1.0,
+"texture": SubResource("frame_7")
+}, {
+"duration": 8.0,
+"texture": SubResource("frame_8")
+} ],
+"loop": false,
+"name": &"intro",
+"speed": 10.0
+}]
+
+[node name="IntroSplash" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_intro")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Intro" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+sprite_frames = SubResource("intro_frames")
+animation = &"intro"

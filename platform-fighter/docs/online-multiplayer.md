@@ -1,6 +1,6 @@
 # Online multiplayer plan
 
-The agreed design and the work left. The rollback core and simulation stay. The lobby, messaging and connection code (`NetworkManager`, `LobbyManager`, the online menus) gets replaced.
+The agreed design and the work left. The rollback core and simulation stay. The lobby, messaging and connection code (`NetworkManager`, `LobbyManager`, the online menus) gets replaced. The old ENet `NetworkManager` is archived in `archive/enet/`.
 
 ## Design
 
@@ -9,7 +9,9 @@ The agreed design and the work left. The rollback core and simulation stay. The 
   - **Connection** moves bytes between machines, reliably or unreliably, and reports who connected or left.
   - **Lobby** covers creating, joining, inviting, who's in it and the match settings.
 - No Steam or Godot networking types (Steam IDs, RPCs, Godot dictionaries) above those interfaces.
-- First versions: direct IP, kept for testing, and Steam through Steamworks.NET. Other platforms such as consoles come later as new versions of the same interfaces.
+- In code: `ITransport` (connection), `ILobbyService` (lobby), `NetPeerId` for machines and `LobbyAddress` for join targets, all in `code/net/`.
+- Game code goes through `NetSession`, held by the static `Net` (`Net.IsHost`, `Net.Session.SendToHost`, `Net.MessageReceived`). Packets are one `NetMessageType` byte then the payload.
+- First version: Steam through Steamworks.NET, tested on app ID 480 until the real one is approved. Direct IP was dropped. A custom server, or platforms such as consoles, come later as new versions of the same interfaces.
 
 ### Players
 - Online is 1v1 for now, one player per machine, enforced by the online menu. Local play keeps several players on one machine.
@@ -39,7 +41,7 @@ The agreed design and the work left. The rollback core and simulation stay. The 
 - Compare **input** ticks, not simulation ticks. Otherwise a player using Extra Delay looks like they're running behind, and their opponent gets slowed down.
 
 ### History sizes
-- Input history and saved game states get separate sizes. `MAX_ROLLBACK_FRAMES` sets both today.
+- Input history and saved game states get separate sizes. `TickManager.MaxTicks` sets both today.
 - With a rollback cap of 10 ticks, input history needs up to 62 ticks: 31 back (the cap, plus 21 for the input buffer), 30 ahead (the cap, plus both players' delay), and the current one. Use 128.
 
 ### Agreed before a match starts
@@ -49,7 +51,7 @@ The agreed design and the work left. The rollback core and simulation stay. The 
 ## Tasks
 - [x] Offline rollback test, `code/tests/RollbackTest.tscn`
 - [ ] Extend the test to every character
-- [ ] Connection and lobby interfaces, with direct IP first
+- [x] Connection and lobby interfaces, and `NetSession` in place of `NetworkManager`
 - [ ] Input sending: unreliable, with inputs acknowledged and resent until they arrive
 - [ ] Split input history from saved states, and add both delays
 - [ ] Start matches together, keep machines in step, and cap the rollback
@@ -57,7 +59,7 @@ The agreed design and the work left. The rollback core and simulation stay. The 
 - [ ] Match setup agreement
 - [ ] Disconnects, match end and rematches
 - [ ] Fake lag and packet loss, with two copies of the game on one PC
-- [ ] Steam connection and lobby
+- [ ] Steam connection and lobby. First version in `code/net/steam/`, not yet tested between two machines. Still to do: joining from the `+connect_lobby` launch argument, invites from the menus
 
 ## Problems in the current code
 Found by reading it, not by playing online.
@@ -67,6 +69,5 @@ Found by reading it, not by playing online.
 - With three or more machines, the host passes on its predictions of other players' inputs as if they were real.
 - `GetLatestConfirmedFrame` returns the newest tick received from anyone, so the desync check can compare ticks that aren't final.
 - Hashes cover the raw bytes of each struct, including unused padding. If that ever differs between machines, it would report a desync that isn't there.
-- `InputManager` and `CharacterSelect` never stop listening to network events after they close.
 - Nothing handles a player leaving, and the connection never goes back to disconnected.
 - A match can end on a predicted death that a rollback would have undone.

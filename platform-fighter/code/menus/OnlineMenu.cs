@@ -1,54 +1,78 @@
 using Godot;
-using System;
-using System.Collections.Generic;
+using System.Threading.Tasks;
 
+// Debug online menu: H hosts, J joins the lobby address typed in the box.
+// Works with whichever backend Net was started with; with none, online isn't available yet
 public partial class OnlineMenu : Control
 {
-
-    [Export] TextEdit IpField;
-    [Export] TextEdit PortField;
+    [Export] TextEdit AddressField;
+    [Export] Label StatusLabel;
     string CharSelectScenePath = "uid://cdcq8ql8pxore";
-    public override void _Input(InputEvent @event)
+
+    // A host or join is in flight, so ignore more key presses until it finishes
+    private bool busy;
+
+    public override void _Ready()
     {
-        SelectInputProcess(@event);
+        if (Net.Session != null) Net.Session.Lobby.JoinRequested += OnJoinRequested;
     }
 
-    void SelectInputProcess( InputEvent Event )
+    public override void _ExitTree()
     {
-        InputEventKey EventKey;
-        if (Event is InputEventKey Casted && Casted.Pressed)
-        {
-            EventKey = Casted;
-        } else return;
+        if (Net.Session != null) Net.Session.Lobby.JoinRequested -= OnJoinRequested;
+    }
 
-        if (EventKey.Keycode == Key.L)
+    // Accepted a Steam invite while on this menu
+    private void OnJoinRequested(LobbyAddress address)
+    {
+        if (busy) return;
+        AddressField.Text = address.Value;
+        _ = Connect(host: false);
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (busy || @event is not InputEventKey key || !key.Pressed || key.Echo) return;
+        // Typing in the box shouldn't host or join
+        if (AddressField.HasFocus()) return;
+
+        if (key.Keycode == Key.H) _ = Connect(host: true);
+        else if (key.Keycode == Key.J) _ = Connect(host: false);
+    }
+
+    private async Task Connect(bool host)
+    {
+        if (Net.Session == null)
         {
-            GD.Print(NetworkManager.GlobalInstance.GetLocalIp());
+            SetStatus("Online isn't available: no network backend is set up yet");
             return;
         }
 
-        int Port;
-        bool isValidPort = int.TryParse(PortField.Text, out Port);
+        busy = true;
+        SetStatus(host ? "Creating lobby..." : "Joining lobby...");
+        LobbyResult result = host
+            ? await Net.Session.HostAsync(new LobbySettings())
+            : await Net.Session.JoinAsync(new LobbyAddress(AddressField.Text.Trim()));
+        busy = false;
 
-        if (!isValidPort) return;
-
-        string Ip = IpField.Text;
-        // TODO: Make a function that verifies ip
-
-        if (EventKey.Keycode == Key.H)
+        if (!result.Success)
         {
-            NetworkManager.GlobalInstance.StartLobby( Ip, Port);
-            GetTree().ChangeSceneToFile(CharSelectScenePath);
-        } else if (EventKey.Keycode == Key.J)
-        {
-            NetworkManager.GlobalInstance.JoinLobby(Ip, Port);
-
-            GetTree().ChangeSceneToFile(CharSelectScenePath);
-            
+            SetStatus($"Couldn't {(host ? "host" : "join")}: {result.Error}");
+            return;
         }
+        GD.Print($"In lobby {result.Address}");
+        if (host)
+        {
+            // So it can be pasted to the other player until invites are in the menus
+            DisplayServer.ClipboardSet(result.Address.Value);
+            GD.Print("Lobby ID copied to the clipboard");
+        }
+        GetTree().ChangeSceneToFile(CharSelectScenePath);
     }
 
-
-
+    private void SetStatus(string text)
+    {
+        GD.Print(text);
+        if (StatusLabel != null) StatusLabel.Text = text;
+    }
 }
-
