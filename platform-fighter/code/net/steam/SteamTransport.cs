@@ -97,6 +97,16 @@ public unsafe class SteamTransport : ITransport
         Drain(GameChannel, deliver: true);
     }
 
+    // Steam measures this itself on every session, so it's only read here
+    public int? GetPingMs(NetPeerId peer)
+    {
+        if (!connected.Contains(peer)) return null;
+        var identity = IdentityOf(peer);
+        var state = SteamNetworkingMessages.GetSessionConnectionInfo(ref identity, out _, out SteamNetConnectionRealTimeStatus_t status);
+        if (state != ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected || status.m_nPing < 0) return null;
+        return status.m_nPing;
+    }
+
     public void Disconnect(NetPeerId peer) => RemovePeer(peer);
 
     public void Shutdown()

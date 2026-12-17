@@ -17,6 +17,10 @@ public partial class InputManager : Node
     // This needs a better name: Its how many frames of inputs you send over the network each time you send a packet
     const int FramesOfInputsToSend = 5;
     public const int PacketBytesPerPlayer = FramesOfInputsToSend * ControllerState.EncodedSize;
+    // Most ticks a remote player's input can be predicted for before the match waits for it. Caps how far a
+    // rollback can go, so it stays inside the saved states. With inputs arriving a tick late plus the travel time,
+    // two machines in step only hit this past about 230 ms of ping. Must stay well under TickManager.MaxTicks
+    public const int MaxPredictionTicks = 8;
 
     // Stores an int of the earliest frame you should rollback to if you need to rollback
     public int? RollbackTargetFrame = null;
@@ -77,6 +81,20 @@ public partial class InputManager : Node
         return output;
     }
 
+    // False while a remote player's input is more than MaxPredictionTicks behind the tick, so the tick waits for it.
+    // A remote player nothing has arrived from yet counts as having sent everything before tick 0
+    public bool CanRunTick(int tick)
+    {
+        for (int PlayerNumber = 0; PlayerNumber < PlayerManager.MaxPlayerCount; PlayerNumber++)
+        {
+            PlayerProfile player = playerManager.AllPlayers[PlayerNumber];
+            if (player == null || player.InputDeviceNumber != -1) continue;
+            int latest = LatestReceivedFrame[PlayerNumber] ?? -1;
+            if (tick - latest > MaxPredictionTicks) return false;
+        }
+        return true;
+    }
+
     // Polls every local player into this tick's saved input. Remote players are left alone,
     // since their input comes from the network and may already be here for this tick
     public void SerializeCurrentControllerState(int Tick)
@@ -101,6 +119,14 @@ public partial class InputManager : Node
         // As of now, just send the message on the host. in the future it may be better to change this to wait
         // Until client packets have been received, but honestly its probably fine just sending them since 
         // the controller array stores whatever it thinks is right at this moment.
+        SendInputs(Tick);
+    }
+
+    // Sends the inputs from before this tick. Also called every frame the tick is waiting on remote input, since if
+    // our last packet was lost the other machine may be waiting on us, and nothing new goes out while we wait
+    public void SendInputs(int Tick)
+    {
+        if (!Net.IsOnline) return;
         byte[] inputs = EncodeInputs(Tick);
         if (Net.IsHost) Net.Session.SendToAll(NetMessageType.Input, inputs);
         else Net.Session.SendToHost(NetMessageType.Input, inputs);
@@ -302,7 +328,11 @@ public partial class InputManager : Node
             int FrameIndex = TickManager.GetStateKey(frame);
             foreach (int PlayerNumber in RemotePlayersSent)
             {
-                LatestReceivedFrame[PlayerNumber] = frame;
+                // Unreliable packets can arrive out of order, so an older one mustn't move this back
+                if (LatestReceivedFrame[PlayerNumber] == null || frame > LatestReceivedFrame[PlayerNumber])
+                {
+                    LatestReceivedFrame[PlayerNumber] = frame;
+                }
                 if (playerManager.AllPlayers[PlayerNumber].InputDeviceNumber != -1)
                 {
                     // If the player is local, do not read what comes from other player. Just keep walking along the bytes

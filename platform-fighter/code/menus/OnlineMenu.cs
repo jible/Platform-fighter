@@ -32,9 +32,29 @@ public partial class OnlineMenu : Control
 
     public override void _Input(InputEvent @event)
     {
+        // Godot only moves focus when another focusable control is clicked, so clicking
+        // empty space would leave the box focused: let go of it on any click outside it
+        if (@event is InputEventMouseButton click && click.Pressed && AddressField.HasFocus()
+            && !AddressField.GetGlobalRect().HasPoint(click.Position))
+        {
+            AddressField.ReleaseFocus();
+            return;
+        }
+
         if (busy || @event is not InputEventKey key || !key.Pressed || key.Echo) return;
-        // Typing in the box shouldn't host or join
-        if (AddressField.HasFocus()) return;
+
+        if (AddressField.HasFocus())
+        {
+            // Escape leaves the box; Enter leaves it and joins instead of adding a new line
+            if (key.Keycode == Key.Escape || key.Keycode == Key.Enter || key.Keycode == Key.KpEnter)
+            {
+                AddressField.ReleaseFocus();
+                GetViewport().SetInputAsHandled();
+                if (key.Keycode != Key.Escape) _ = Connect(host: false);
+            }
+            // Any other key is typing in the box, so it shouldn't host or join
+            return;
+        }
 
         if (key.Keycode == Key.H) _ = Connect(host: true);
         else if (key.Keycode == Key.J) _ = Connect(host: false);

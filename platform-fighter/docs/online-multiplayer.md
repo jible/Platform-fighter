@@ -54,7 +54,7 @@ The agreed design and the work left. The rollback core and simulation stay. The 
 - [x] Connection and lobby interfaces, and `NetSession` in place of `NetworkManager`
 - [ ] Input sending: unreliable, with inputs acknowledged and resent until they arrive
 - [ ] Split input history from saved states, and add both delays
-- [ ] Start matches together, keep machines in step, and cap the rollback
+- [ ] Start matches together, keep machines in step, and cap the rollback. Starting together is done (`code/match/MatchStart.cs`: load handshake, then the host waits half the ping); the rollback cap is done (`InputManager.CanRunTick`, 8 ticks); keeping in step is still to do
 - [ ] Desync check that only compares final ticks
 - [ ] Match setup agreement
 - [ ] Disconnects, match end and rematches
@@ -63,7 +63,6 @@ The agreed design and the work left. The rollback core and simulation stay. The 
 
 ## Problems in the current code
 Found by reading it, not by playing online.
-- Fast messages go out reliably, since the `[Rpc]` attribute's transfer mode overrides the one set on the peer. One lost packet holds up everything after it.
 - Packets carry the last 5 inputs with nothing acknowledged. Once they're unreliable, a long enough run of lost packets would lose inputs for good.
 - The current tick's input isn't in its own packet, so every input is sent a tick late.
 - With three or more machines, the host passes on its predictions of other players' inputs as if they were real.

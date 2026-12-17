@@ -22,6 +22,8 @@ public class TickManager : IDisposable
     public int CurrentTick { get; private set; }
     // True while resimulating ticks that already ran, so display code can skip them
     public bool IsRollingBack { get; private set; }
+    // True while waiting on remote input, see InputManager.CanRunTick. For debug display
+    public bool IsStalled { get; private set; }
 
     private readonly InputManager inputManager;
     private readonly Action step;
@@ -63,6 +65,17 @@ public class TickManager : IDisposable
         int ticksThisFrame = 0;
         while (timeSinceLastTick >= TickDuration && ticksThisFrame < MaxTicksPerFrame)
         {
+            // Too far past the remote input to predict, so wait for it. The time waited is dropped rather than caught
+            // up later: the machine waiting is usually the one ahead, so dropping it brings the two back in step.
+            // Up to a tick is kept, so the tick runs the frame its input arrives
+            if (!inputManager.CanRunTick(CurrentTick))
+            {
+                IsStalled = true;
+                timeSinceLastTick = Math.Min(timeSinceLastTick, TickDuration);
+                inputManager.SendInputs(CurrentTick);
+                return ticksThisFrame;
+            }
+            IsStalled = false;
             timeSinceLastTick -= TickDuration;
             ticksThisFrame++;
             Tick();

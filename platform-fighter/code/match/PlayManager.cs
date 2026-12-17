@@ -20,6 +20,8 @@ public partial class PlayManager : Node3D
 
     // Null until _Ready, so nothing ticks before every object exists
     private DeterministicWorld world;
+    // Online, holds the ticks back until every machine has loaded, so they start together
+    private MatchStart matchStart;
     // For tests, which tick it themselves
     public DeterministicWorld World => world;
 
@@ -49,6 +51,7 @@ public partial class PlayManager : Node3D
 
         world = new DeterministicWorld(WorldRoot, InputManager);
         InputManager.tickManager = world.TickManager;
+        matchStart = new MatchStart();
 
         // Game systems the world doesn't know about. Hits resolve in player number order, wherever the characters sit in the tree
         var hitboxManager = new HitboxManager(world.All<Character>().OrderBy(character => character.PlayerIndex).ToArray());
@@ -62,7 +65,8 @@ public partial class PlayManager : Node3D
     {
         if (Results != null) return;
 
-        world?.Update(delta);
+        // Still drawn while waiting to start, just not ticked
+        world?.Update(matchStart.Update(delta));
         // Checked after the update, so a rollback that undid the last elimination doesn't end the match
         if (world != null && PlayersStillIn() == 0) EndMatch();
     }
@@ -118,6 +122,8 @@ public partial class PlayManager : Node3D
     {
         world?.Dispose();
         world = null;
+        matchStart?.Dispose();
+        matchStart = null;
     }
 
     private static bool HasPlayers()

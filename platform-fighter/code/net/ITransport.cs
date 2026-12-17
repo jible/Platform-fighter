@@ -43,6 +43,11 @@ public interface ITransport
     /// </summary>
     void Poll();
 
+    /// <summary>
+    /// Round trip time to a connected peer in milliseconds, or null if the backend doesn't know it yet.
+    /// </summary>
+    int? GetPingMs(NetPeerId peer);
+
     /// <summary>Drops one peer's connection.</summary>
     void Disconnect(NetPeerId peer);
 

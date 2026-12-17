@@ -13,6 +13,12 @@ public enum NetMessageType : byte
     // Match (unreliable, sent every tick)
     Input,
     StateHash,
+
+    // Match start (see MatchStart)
+    // Client to host: the match scene has loaded. Resent until StartMatch arrives, so unreliable
+    MatchLoaded,
+    // Host to clients: start ticking now
+    StartMatch,
 }
 
 public static class NetMessageTypes
@@ -20,7 +26,7 @@ public static class NetMessageTypes
     // Rollback resends recent inputs in every packet, so a lost one doesn't matter. Everything else must arrive
     public static SendMode ModeFor(NetMessageType type) => type switch
     {
-        NetMessageType.Input or NetMessageType.StateHash => SendMode.Unreliable,
+        NetMessageType.Input or NetMessageType.StateHash or NetMessageType.MatchLoaded => SendMode.Unreliable,
         _ => SendMode.Reliable,
     };
 }

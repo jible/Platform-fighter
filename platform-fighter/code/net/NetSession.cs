@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 /// <param name="payload">Only valid during the callback. Copy it if you need to keep it.</param>
@@ -21,6 +22,10 @@ public class NetSession : IDisposable
     public bool IsClient => Lobby.InLobby && !Lobby.IsHost;
     public NetPeerId LocalPeer => Transport.LocalPeer;
     public NetPeerId HostPeer => Lobby.HostPeer;
+    /// <summary>Every other machine with an open connection.</summary>
+    public IReadOnlyCollection<NetPeerId> ConnectedPeers => Transport.ConnectedPeers;
+    /// <summary>Round trip time in milliseconds, or null if not known yet.</summary>
+    public int? GetPingMs(NetPeerId peer) => Transport.GetPingMs(peer);
 
     public event NetMessageHandler MessageReceived;
     /// <summary>A peer's connection opened, so messages to it will now arrive.</summary>
