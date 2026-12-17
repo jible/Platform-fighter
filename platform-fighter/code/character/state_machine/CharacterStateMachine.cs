@@ -66,6 +66,8 @@ public class CharacterStateMachine
     public StateDefinition CurrentDefinition => CurrentState.GetDefinition(Character);
     // Sprite of the current definition showing this tick
     public int CurrentSprite => CurrentDefinition?.SpriteAt(data.Value.Phase, data.Value.TicksInPhase, data.Value.PhaseLengthOverride) ?? 0;
+    // Whether this tick's sprite wasn't showing on the last one, which is when its projectiles spawn. Always false with no data
+    public bool EnteredSprite => CurrentDefinition?.EntersSprite(data.Value.Phase, data.Value.TicksInPhase, data.Value.PhaseLengthOverride) ?? false;
 
     public CharacterStateMachine(Character character, CharacterState[] stateList, CharacterStateId startingState)
     {

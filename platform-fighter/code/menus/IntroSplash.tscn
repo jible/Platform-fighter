@@ -104,3 +104,4 @@ stream = ExtResource("3_slap")
 
 [node name="VoiceSound" type="AudioStreamPlayer" parent="." unique_id=39461031]
 stream = ExtResource("4_voice")
+volume_db = -16.877

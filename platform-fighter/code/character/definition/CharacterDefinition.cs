@@ -10,6 +10,8 @@ public sealed class CharacterDefinition
     public readonly StateDefinition[] States;
     // Sorted by name, and each one's Index is its place here, so every machine numbers them the same
     public readonly AttackDefinition[] Attacks;
+    // Sorted by name, and each one's Index is its place here, like attacks. Each one is a pool of slots on every instance
+    public readonly ProjectileDefinition[] Projectiles;
     // Most hit groups any one state or attack uses, counting hitboxes that hit on their own.
     // Each character holds this many HitGroups, reused by whichever state it's in
     public readonly int MaxHitGroups;
@@ -17,10 +19,11 @@ public sealed class CharacterDefinition
     private readonly Dictionary<AttackInput, AttackDefinition> attacksByInput = new();
 
     // attacks must be sorted by name with unique inputs, as the builder makes them
-    public CharacterDefinition(StateDefinition[] states, AttackDefinition[] attacks)
+    public CharacterDefinition(StateDefinition[] states, AttackDefinition[] attacks, ProjectileDefinition[] projectiles)
     {
         States = states;
         Attacks = attacks;
+        Projectiles = projectiles;
         foreach (var state in states)
         {
             statesByName[state.Name] = state;
@@ -43,7 +46,7 @@ public sealed class CharacterDefinition
     // Looked up by name, matching how the file stores it. Cache the result if this gets hot
     public StateDefinition GetState(CharacterStateId id) => GetState(id.ToString());
 
-    // A state or attack by name, for the editor, which lists both together. Null when neither has data
+    // A state, attack or projectile by name, for the editor, which lists them all together. Null when none has data
     public StateDefinition GetStateOrAttack(string name)
     {
         StateDefinition state = GetState(name);
@@ -51,6 +54,10 @@ public sealed class CharacterDefinition
         foreach (var attack in Attacks)
         {
             if (attack.Name == name) return attack;
+        }
+        foreach (var projectile in Projectiles)
+        {
+            if (projectile.Name == name) return projectile;
         }
         return null;
     }
@@ -76,19 +83,22 @@ public class StateDefinition
     public readonly bool CancelInAir;
     // Indexed by sprite. Never empty, and an entry with no boxes is an empty array
     private readonly BoxDefinition[][] frames;
+    // Indexed by sprite, like frames
+    private readonly SpawnDefinition[][] spawns;
 
-    public StateDefinition(string name, SpriteGrid grid, PhaseDefinition[] phases, BoxDefinition[][] frames, int hitGroupCount, bool cancelInAir)
+    public StateDefinition(string name, SpriteGrid grid, PhaseDefinition[] phases, BoxDefinition[][] frames, SpawnDefinition[][] spawns, int hitGroupCount, bool cancelInAir)
     {
         Name = name;
         Grid = grid;
         Phases = phases;
         this.frames = frames;
+        this.spawns = spawns;
         HitGroupCount = hitGroupCount;
         CancelInAir = cancelInAir;
     }
 
     protected StateDefinition(StateDefinition state)
-        : this(state.Name, state.Grid, state.Phases, state.frames, state.HitGroupCount, state.CancelInAir) { }
+        : this(state.Name, state.Grid, state.Phases, state.frames, state.spawns, state.HitGroupCount, state.CancelInAir) { }
 
     // The sheet to play, found by the state's name
     public string AnimationName => CharacterFiles.AnimationName(Name);
@@ -105,6 +115,89 @@ public class StateDefinition
     }
 
     public BoxDefinition[] BoxesAt(int sprite) => frames[Math.Clamp(sprite, 0, frames.Length - 1)];
+
+    // Projectiles to spawn on the first tick the sprite shows
+    public SpawnDefinition[] SpawnsAt(int sprite) => spawns[Math.Clamp(sprite, 0, spawns.Length - 1)];
+
+    // Whether the sprite showing on this tick of the phase wasn't showing on the last one, which is when its projectiles spawn.
+    // A phase's first tick always is, so a phase that restarts spawns again. Takes the same length as SpriteAt
+    public bool EntersSprite(int phase, uint ticksInPhase, int length = 0)
+    {
+        if (ticksInPhase == 0) return true;
+        return SpriteAt(phase, ticksInPhase, length) != SpriteAt(phase, ticksInPhase - 1, length);
+    }
+}
+
+// A projectile, played by the pooled slots of every character that has it. See ProjectileFile for what each value does.
+// Everything is already in world units
+public sealed class ProjectileDefinition : StateDefinition
+{
+    // Place in CharacterDefinition.Projectiles
+    public readonly int Index;
+    public readonly int MaxActive;
+    public readonly PoolFull WhenFull;
+    public readonly int Lifetime;
+    public readonly ProjectileMovement Movement;
+    public readonly DMVector Velocity;
+    public readonly DM64 Acceleration;
+    public readonly DM64 MaxSpeed;
+    public readonly DM64 Gravity;
+    public readonly DM64 MaxFallSpeed;
+    public readonly int ReturnAfter;
+    public readonly DM64 ReturnSpeed;
+    public readonly int Health;
+    public readonly bool CanBeHit;
+    public readonly ProjectileHit OnHit;
+    public readonly ProjectileStage OnStage;
+    public readonly DM64 Bounciness;
+    public readonly DMVector BodySize;
+    public readonly int RehitInterval;
+
+    // boxUnit converts the body from box units, like the boxes already are
+    public ProjectileDefinition(int index, ProjectileFile file, DM64 boxUnit, StateDefinition state)
+        : base(state)
+    {
+        Index = index;
+        MaxActive = Math.Max(0, file.MaxActive);
+        WhenFull = file.WhenFull;
+        Lifetime = Math.Max(0, file.Lifetime);
+        Movement = file.Movement;
+        Velocity = file.Velocity;
+        Acceleration = file.Acceleration;
+        MaxSpeed = DM64.Max(new DM64(0), file.MaxSpeed);
+        Gravity = file.Gravity;
+        MaxFallSpeed = DM64.Max(new DM64(0), file.MaxFallSpeed);
+        ReturnAfter = Math.Max(0, file.ReturnAfter);
+        ReturnSpeed = file.ReturnSpeed;
+        Health = Math.Max(1, file.Health);
+        CanBeHit = file.CanBeHit;
+        OnHit = file.OnHit;
+        OnStage = file.OnStage;
+        Bounciness = file.Bounciness;
+        BodySize = new DMVector(DM64.Max(MinBodySide, file.BodySize.x * boxUnit), DM64.Max(MinBodySide, file.BodySize.y * boxUnit));
+        RehitInterval = Math.Max(0, file.RehitInterval);
+    }
+
+    // A body with no size would never touch the stage
+    private static readonly DM64 MinBodySide = new DM64(1) / 100;
+}
+
+// A projectile one sprite spawns
+public sealed class SpawnDefinition
+{
+    // The file's id, so the editor can follow it
+    public readonly int Id;
+    // Index into CharacterDefinition.Projectiles
+    public readonly int Projectile;
+    // Relative to the spawner's root, facing right, in world units
+    public readonly DMVector Offset;
+
+    public SpawnDefinition(int id, int projectile, DMVector offset)
+    {
+        Id = id;
+        Projectile = projectile;
+        Offset = offset;
+    }
 }
 
 // A move. Played through the shared Attack state, which hands this to everything that reads the current state

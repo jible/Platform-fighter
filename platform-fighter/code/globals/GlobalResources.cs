@@ -43,6 +43,8 @@ public static class CollisionLayers
     public const int Characters = 1 << 1;
     // One way, see PhysicsObject.oneWay
     public const int Platforms = 1 << 2;
+    // Nothing collides with projectiles. They're only on a layer of their own so nothing masks them by mistake
+    public const int Projectiles = 1 << 3;
 }
 
 public static class DebugPrintColors

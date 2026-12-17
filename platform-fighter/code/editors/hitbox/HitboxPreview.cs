@@ -18,11 +18,17 @@ public class HitboxPreview : IDisposable
     public Color HitboxColor = new(1f, 0.15f, 0.15f);
     public Color PushboxColor = new(0.2f, 0.5f, 1f);
     public Color BodyColor = new(0.2f, 0.9f, 0.4f);
+    // Where spawns put their projectile, drawn as the projectile's body
+    public Color SpawnColor = new(0.2f, 0.9f, 0.95f);
+
+    public const int NoSpawn = -1;
 
     // Stands in for the character root, so the view and boxes are placed relative to it
     private readonly Node3D root;
     private readonly DebugBoxDrawer drawer;
     private ICharacterView view;
+    // Projectiles draw centered, without the character's offset, like they do in play
+    private ICharacterView projectileView;
     // The view reads its visuals from this, so a reload, which loads new data, needs a new view
     private CharacterData viewFor;
 
@@ -41,16 +47,23 @@ public class HitboxPreview : IDisposable
     {
         if (viewFor == data) return;
         if (view is Node oldView) oldView.QueueFree();
+        if (projectileView is Node oldProjectileView) oldProjectileView.QueueFree();
         view = CharacterViews.Create(characterId, data);
         if (view is Node viewNode) root.AddChild(viewNode);
+        projectileView = CharacterViews.CreateProjectile(characterId, data);
+        if (projectileView is Node projectileNode) root.AddChild(projectileNode);
         viewFor = data;
     }
 
-    // stateName is any CharacterStateId name or attack. A state with no data shows the start of the sheet named
-    // after it, like the game does. body is the physics body's size to draw over everything, or null to leave it out
-    public void Show(CharacterDefinition definition, string stateName, int sprite, int selectedBoxId, DMVector? body = null)
+    // stateName is any CharacterStateId name, attack or projectile. A state with no data shows the start of the sheet named
+    // after it, like the game does. body is the physics body's size to draw over everything, or null to leave it out.
+    // Spawns are always drawn faintly, and selectedSpawnId's brighter, so boxes can be lined up with them
+    public void Show(CharacterDefinition definition, string stateName, int sprite, int selectedBoxId, DMVector? body = null, int selectedSpawnId = NoSpawn)
     {
         StateDefinition state = definition.GetStateOrAttack(stateName);
+        bool isProjectile = state is ProjectileDefinition;
+        if (view is Node3D viewNode) viewNode.Visible = !isProjectile;
+        if (projectileView is Node3D projectileNode) projectileNode.Visible = isProjectile;
         if (state == null)
         {
             view?.Show(CharacterFiles.AnimationName(stateName), null, 0, Character.Direction.Right);
@@ -60,7 +73,9 @@ public class HitboxPreview : IDisposable
         }
 
         sprite = Math.Clamp(sprite, 0, state.Grid.Count - 1);
-        view?.Show(state.AnimationName, state.Grid, sprite, Character.Direction.Right);
+        (isProjectile ? projectileView : view)?.Show(state.AnimationName, state.Grid, sprite, Character.Direction.Right);
+        // What touches the stage, under its boxes
+        if (state is ProjectileDefinition projectile) DrawRect(DMVector.zero, projectile.BodySize, BodyColor, UnselectedAlpha);
 
         // The selected box last, so it draws over the rest
         BoxDefinition selected = null;
@@ -70,8 +85,24 @@ public class HitboxPreview : IDisposable
             else Draw(box, UnselectedAlpha);
         }
         if (selected != null) Draw(selected, SelectedAlpha);
+        DrawSpawns(definition, state.SpawnsAt(sprite), selectedSpawnId);
         DrawBody(body);
         drawer.Submit();
+    }
+
+    private void DrawSpawns(CharacterDefinition definition, SpawnDefinition[] spawns, int selectedSpawnId)
+    {
+        foreach (var spawn in spawns)
+        {
+            DMVector size = definition.Projectiles[spawn.Projectile].BodySize;
+            DrawRect(spawn.Offset, size, SpawnColor, spawn.Id == selectedSpawnId ? SelectedAlpha : UnselectedAlpha);
+        }
+    }
+
+    private void DrawRect(DMVector center, DMVector size, Color color, float alpha)
+    {
+        color.A = alpha;
+        drawer.Draw(center.ToVector3(BoxZ), size.ToVector3(BoxThickness), color);
     }
 
     // Centered on the root, like the body is centered on the character's position

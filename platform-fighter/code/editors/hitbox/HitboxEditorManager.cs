@@ -37,8 +37,8 @@ public class HitboxEditorManager
     // Every state the game has, whether or not it has data yet. Not Attack, which plays each attack's data instead of its own
     public static string[] AllStateNames => Array.FindAll(Enum.GetNames(typeof(CharacterStateId)), name => name != nameof(CharacterStateId.Attack));
 
-    // Every state, then the loaded character's attacks in the order the game numbers them.
-    // Attacks are edited like any other state, since an AttackFile is a StateFile. They're only added in the file
+    // Every state, then the loaded character's attacks, then their projectiles, each in the order the game numbers them.
+    // Attacks and projectiles are edited like any other state, since both are StateFiles. Attacks are only added in the file
     public string[] StateNames
     {
         get
@@ -48,6 +48,19 @@ public class HitboxEditorManager
             var attacks = new List<string>(Loaded.Attacks.Keys);
             attacks.Sort(StringComparer.Ordinal);
             names.AddRange(attacks);
+            names.AddRange(ProjectileNames);
+            return names.ToArray();
+        }
+    }
+
+    // In the order the game numbers them
+    public string[] ProjectileNames
+    {
+        get
+        {
+            if (Loaded == null) return Array.Empty<string>();
+            var names = new List<string>(Loaded.Projectiles.Keys);
+            names.Sort(StringComparer.Ordinal);
             return names.ToArray();
         }
     }
@@ -97,14 +110,16 @@ public class HitboxEditorManager
 
     // ---------- States ----------
 
-    // States and attacks share names, so either can be passed anywhere a state name is taken
-    public bool HasState(string stateName) => Loaded.States.ContainsKey(stateName) || Loaded.Attacks.ContainsKey(stateName);
+    // States, attacks and projectiles share names, so any of them can be passed anywhere a state name is taken
+    public bool HasState(string stateName) => Loaded.States.ContainsKey(stateName) || Loaded.Attacks.ContainsKey(stateName)
+        || Loaded.Projectiles.ContainsKey(stateName);
 
     public StateFile GetState(string stateName)
     {
         if (Loaded.States.TryGetValue(stateName, out StateFile state)) return state;
         if (Loaded.Attacks.TryGetValue(stateName, out AttackFile attack)) return attack;
-        throw new ArgumentException($"No state or attack named '{stateName}'");
+        if (Loaded.Projectiles.TryGetValue(stateName, out ProjectileFile projectile)) return projectile;
+        throw new ArgumentException($"No state, attack or projectile named '{stateName}'");
     }
 
     // Sets up a state with no data from its grid: one phase over the whole sheet, as long as the game ran
@@ -166,6 +181,118 @@ public class HitboxEditorManager
 
     // Sprites in the state's sheet, at least 1
     public int SpriteCount(string stateName) => GetState(stateName).Sprite?.Count ?? 1;
+
+    // ---------- Projectiles ----------
+
+    // Null when the name isn't a projectile's
+    public ProjectileFile GetProjectile(string name) => Loaded.Projectiles.TryGetValue(name, out ProjectileFile projectile) ? projectile : null;
+
+    // Why the name can't be a new projectile's, or null when it can. It names the sheet, so it has to work as a file name,
+    // and it can't be taken by a state or attack, since they'd share a sheet
+    public string ProjectileNameProblem(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Give the projectile a name";
+        foreach (char c in name)
+        {
+            if (!char.IsLetterOrDigit(c) && c != '_') return "Names can only have letters, digits and _";
+        }
+        if (Enum.IsDefined(typeof(CharacterStateId), name) || HasState(name)) return $"{name} is already taken";
+        return null;
+    }
+
+    // Starts as one looping phase on a single sprite, so it plays until its lifetime ends.
+    // Setting its grid from its sheet, Anims/<name>.png, cuts it up like any state. Returns why it failed, or null
+    public string AddProjectile(string name)
+    {
+        string problem = ProjectileNameProblem(name);
+        if (problem != null) return problem;
+        var projectile = new ProjectileFile { Sprite = new SpriteFile() };
+        projectile.Phases.Add(new PhaseFile
+        {
+            Id = projectile.NextPhaseId++,
+            Name = "Main",
+            Length = Math.Max(1, Data.DefaultStateLength),
+            OnEnd = PhaseEnd.Restart,
+        });
+        FitFrames(projectile);
+        Loaded.Projectiles[name] = projectile;
+        MarkChanged();
+        return null;
+    }
+
+    // Spawns of it go too, so nothing is left pointing at it
+    public void RemoveProjectile(string name)
+    {
+        if (!Loaded.Projectiles.Remove(name)) return;
+        foreach (StateFile state in AllStateFiles())
+        {
+            foreach (var frame in state.Frames)
+            {
+                frame.Spawns.RemoveAll(spawn => spawn.Projectile == name);
+            }
+        }
+        MarkChanged();
+    }
+
+    // Applies one change to the projectile's settings. The caller keeps values in range, and the builder fixes any it misses
+    public void EditProjectile(string name, Action<ProjectileFile> edit)
+    {
+        ProjectileFile projectile = GetProjectile(name);
+        if (projectile == null) return;
+        edit(projectile);
+        MarkChanged();
+    }
+
+    private IEnumerable<StateFile> AllStateFiles()
+    {
+        foreach (var state in Loaded.States.Values) yield return state;
+        foreach (var attack in Loaded.Attacks.Values) yield return attack;
+        foreach (var projectile in Loaded.Projectiles.Values) yield return projectile;
+    }
+
+    // ---------- Spawns ----------
+    // Per sprite, like a box's place. Any state can spawn, projectiles included
+
+    public List<SpawnFile> GetSpawns(string stateName, int sprite) => GetFrame(stateName, sprite).Spawns;
+
+    // Null when the sprite has no spawn with the id
+    public SpawnFile FindSpawn(string stateName, int sprite, int spawnId) => GetSpawns(stateName, sprite).Find(spawn => spawn.Id == spawnId);
+
+    public SpawnFile GetSpawn(string stateName, int sprite, int spawnId)
+    {
+        return FindSpawn(stateName, sprite, spawnId) ?? throw new ArgumentException($"'{stateName}' sprite {sprite} has no spawn {spawnId}");
+    }
+
+    // Spawns the character's first projectile. Null when they have none to spawn
+    public SpawnFile AddSpawn(string stateName, int sprite)
+    {
+        string[] projectiles = ProjectileNames;
+        if (projectiles.Length == 0) return null;
+        StateFile state = GetState(stateName);
+        var spawn = new SpawnFile { Id = state.NextSpawnId++, Projectile = projectiles[0] };
+        GetSpawns(stateName, sprite).Add(spawn);
+        MarkChanged();
+        return spawn;
+    }
+
+    public void RemoveSpawn(string stateName, int sprite, int spawnId)
+    {
+        GetSpawns(stateName, sprite).Remove(GetSpawn(stateName, sprite, spawnId));
+        MarkChanged();
+    }
+
+    public void SetSpawnProjectile(string stateName, int sprite, int spawnId, string projectile)
+    {
+        GetSpawn(stateName, sprite, spawnId).Projectile = projectile ?? "";
+        MarkChanged();
+    }
+
+    // In box units, like a box's offset
+    public void SetSpawnOffset(string stateName, int sprite, int spawnId, DMVector offset)
+    {
+        GetSpawn(stateName, sprite, spawnId).Offset = offset;
+        MarkChanged();
+    }
 
     // ---------- Sprite grid ----------
 

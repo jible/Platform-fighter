@@ -22,7 +22,7 @@ public interface IWorldRenderer
 // so they aren't rollback state. Don't assume an id matches a player number
 public interface IEntity
 {
-    byte EntityId { get; set; }
+    int EntityId { get; set; }
 }
 
 // The deterministic simulation. Everything in it is instanced under the root before it's built, then collected in one walk.
@@ -132,14 +132,9 @@ public class DeterministicWorld : IDisposable
     // Ids are positions in collection order, so they match on every machine
     private static IEntity[] AssignEntityIds(IEntity[] entities)
     {
-        // Hit groups remember who they hit with one bit per entity
-        if (entities.Length > HitGroup.MaxEntities)
-        {
-            GD.PushError($"The world has {entities.Length} entities, past the {HitGroup.MaxEntities} hit groups can track");
-        }
         for (int i = 0; i < entities.Length; i++)
         {
-            entities[i].EntityId = (byte)i;
+            entities[i].EntityId = i;
         }
         return entities;
     }

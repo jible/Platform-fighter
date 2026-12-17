@@ -209,6 +209,11 @@ public partial class RollbackTest : Node
         private readonly int[] lastHealth = new int[PlayerCount];
         private int hits;
         private int deaths;
+        // Each projectile slot's last recorded state, to count it coming out, taking damage and ending
+        private readonly Dictionary<Projectile, (bool Active, int Health)> lastSlots = new();
+        private int projectilesSpawned;
+        private int projectilesDamaged;
+        private int projectilesEnded;
 
         public void Record(Character[] characters)
         {
@@ -221,13 +226,28 @@ public partial class RollbackTest : Node
                 if (health <= 0 && lastHealth[player] > 0) deaths++;
                 else if (health < lastHealth[player]) hits++;
                 lastHealth[player] = health;
+                RecordProjectiles(character);
+            }
+        }
+
+        // Taken back by a full pool on the same tick it ended reads as staying out, so this undercounts a little
+        private void RecordProjectiles(Character character)
+        {
+            foreach (var slot in character.Projectiles.Slots)
+            {
+                lastSlots.TryGetValue(slot, out var last);
+                if (slot.isActive && !last.Active) projectilesSpawned++;
+                if (!slot.isActive && last.Active) projectilesEnded++;
+                if (slot.isActive && last.Active && slot.Health < last.Health) projectilesDamaged++;
+                lastSlots[slot] = (slot.isActive, slot.Health);
             }
         }
 
         public string Report()
         {
             var missed = Enum.GetValues<CharacterStateId>().Where(state => !states.Contains(state)).ToArray();
-            return $"Covered {hits} hits, {deaths} deaths, attacks: {string.Join(", ", attacks.OrderBy(name => name))}. "
+            return $"Covered {hits} hits, {deaths} deaths, {projectilesSpawned} projectiles spawned, {projectilesDamaged} damaged and {projectilesEnded} ended, "
+                + $"attacks: {string.Join(", ", attacks.OrderBy(name => name))}. "
                 + (missed.Length == 0 ? "Every state was reached" : $"States never reached: {string.Join(", ", missed)}");
         }
     }

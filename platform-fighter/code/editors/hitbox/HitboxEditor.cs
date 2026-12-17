@@ -38,7 +38,8 @@ public partial class HitboxEditor : Node
     public bool EditingRanges { get; private set; }
     // Only boxes of this type are listed, and new boxes are made with it
     public BoxType SelectedType { get; private set; } = BoxType.Hitbox;
-    // Editing the character's body and sprite offset, which aren't per state. SelectedType is kept for switching back
+    // Editing the character's body and sprite offset, which aren't per state. SelectedType is kept for switching back.
+    // See HitboxEditor.Projectiles.cs for the Spawns property, which comes after it
     public bool EditingCollision { get; private set; }
     // Kept while stepping to sprites without the box, so stepping back to one with it selects it again
     public int SelectedBoxId { get; private set; } = NoBox;
@@ -256,6 +257,8 @@ public partial class HitboxEditor : Node
         positionXInput = GetNode<LineEdit>("%PositionXInput");
         positionYInput = GetNode<LineEdit>("%PositionYInput");
         copyToNextButton = GetNode<Button>("%CopyToNextButton");
+
+        BuildProjectileControls();
     }
 
     private void ConnectControls()
@@ -316,6 +319,7 @@ public partial class HitboxEditor : Node
         OnEndEdit(positionYInput, text => OnBoxRectEdited(text, BoxField.Y));
         copyToNextButton.Pressed += OnCopyToNextClicked;
 
+        ConnectProjectileControls();
         ConnectScrubbers();
     }
 
@@ -414,16 +418,21 @@ public partial class HitboxEditor : Node
         Playing = false;
         SelectedPhase = 0;
         SelectedBoxId = NoBox;
+        SelectedSpawnId = NoSpawn;
         CurrentSprite = 0;
         manager.LoadCharacter(Characters[index]);
     }
 
-    private void OnStateSelected(int index)
+    private void OnStateSelected(int index) => SelectState(manager.StateNames[index]);
+
+    // Any state, attack or projectile name
+    private void SelectState(string name)
     {
         Playing = false;
-        SelectedState = manager.StateNames[index];
+        SelectedState = name;
         SelectedPhase = 0;
         SelectedBoxId = NoBox;
+        SelectedSpawnId = NoSpawn;
         CurrentSprite = 0;
         ValidateSelection();
         Refresh();
@@ -566,7 +575,8 @@ public partial class HitboxEditor : Node
     private void OnPropertySelected(int index)
     {
         EditingCollision = index == CollisionIndex;
-        if (!EditingCollision && BoxTypes[index] != SelectedType)
+        EditingSpawns = index == SpawnsIndex;
+        if (!EditingCollision && !EditingSpawns && BoxTypes[index] != SelectedType)
         {
             SelectedType = BoxTypes[index];
             SelectedBoxId = NoBox;
@@ -773,16 +783,18 @@ public partial class HitboxEditor : Node
 
         Fill(characterDropdown, Characters.Select(id => id.ToString()), Array.IndexOf(Characters, manager.CharacterId));
         string[] stateNames = manager.StateNames;
-        Fill(stateDropdown, stateNames, Array.IndexOf(stateNames, SelectedState));
+        Fill(stateDropdown, stateNames.Select(name => manager.GetProjectile(name) != null ? $"{name} (projectile)" : name),
+            Array.IndexOf(stateNames, SelectedState));
 
         StateFile state = HasData ? manager.GetState(SelectedState) : null;
         ShowStateProperties(state);
+        ShowProjectileProperties();
         ShowPhaseProperties(state);
 
         // Property and box. Hidden while editing ranges, and the box controls while editing collision
         propertySection.Visible = !EditingRanges;
-        Fill(propertyDropdown, BoxTypes.Select(type => type.ToString()).Append("Collision"),
-            EditingCollision ? CollisionIndex : Array.IndexOf(BoxTypes, SelectedType));
+        Fill(propertyDropdown, BoxTypes.Select(type => type.ToString()).Append("Collision").Append("Spawns"),
+            EditingCollision ? CollisionIndex : EditingSpawns ? SpawnsIndex : Array.IndexOf(BoxTypes, SelectedType));
         bool editingBoxes = EditingBoxes;
         boxRow.Visible = editingBoxes;
         sharedProperties.Visible = editingBoxes;
@@ -803,6 +815,7 @@ public partial class HitboxEditor : Node
         ShowHitboxProperties(hasBox ? box : null);
         collisionProperties.Visible = !EditingRanges && EditingCollision;
         ShowCollisionProperties();
+        ShowSpawnProperties();
 
         ShowTimeline(state);
 
@@ -812,7 +825,8 @@ public partial class HitboxEditor : Node
         copyToNextButton.Disabled = !hasBox || CurrentSprite >= SpriteRangeEnd;
 
         preview.Show(manager.Definition, SelectedState, ShownSprite, hasBox ? SelectedBoxId : NoBox,
-            EditingCollision && !EditingRanges ? manager.Data.Body.Size : null);
+            EditingCollision && !EditingRanges ? manager.Data.Body.Size : null,
+            TryGetSpawn(out SpawnFile spawn) ? spawn.Id : NoSpawn);
     }
 
     // state is null when the state has no data yet
@@ -860,8 +874,8 @@ public partial class HitboxEditor : Node
             ShowText(landingLagInput, lag?.ToString(CultureInfo.InvariantCulture) ?? "", true);
             landingLagInput.PlaceholderText = $"{manager.Data.Air.LandingLag} (default)";
         }
-        // Any state with data, attacks included
-        cancelInAirRow.Visible = state != null;
+        // Any state with data, attacks included. Projectiles aren't played by the state machine, so they never fall
+        cancelInAirRow.Visible = state != null && manager.GetProjectile(SelectedState) == null;
         cancelInAirToggle.SetPressedNoSignal(state != null && state.CancelInAir);
     }
 
@@ -999,7 +1013,7 @@ public partial class HitboxEditor : Node
 
     private bool HasData => manager.Loaded != null && manager.HasState(SelectedState);
 
-    private bool EditingBoxes => !EditingRanges && !EditingCollision;
+    private bool EditingBoxes => !EditingRanges && !EditingCollision && !EditingSpawns;
 
     // First and last sprite the slider covers: the whole sheet when editing ranges, otherwise the selected phase
     private int SpriteRangeStart => HasData && !EditingRanges ? manager.GetPhase(SelectedState, SelectedPhase).Start : 0;
@@ -1066,6 +1080,7 @@ public partial class HitboxEditor : Node
             List<BoxFile> boxes = BoxesOfSelectedType();
             if (boxes.Count > 0) SelectedBoxId = boxes[0].Id;
         }
+        ValidateSpawnSelection();
     }
 
     // ---------- Sheet ----------

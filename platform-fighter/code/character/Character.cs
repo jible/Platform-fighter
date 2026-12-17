@@ -19,15 +19,18 @@ public interface ICharacterView
 
 // Owns a character's state machine and holds every reference its states need.
 // Built in code, with no scene: whatever spawns it calls Configure, then adds it under the world root.
-// It is its own physics body, so it must be a root of the simulation. Its only child nodes are the view and the health bar
-public partial class Character : PhysicsObject, ITickable, IEntity
+// It is its own physics body, so it must be a root of the simulation. Its only child nodes are the view, the health bar,
+// and the holder of its projectile slots
+public partial class Character : PhysicsObject, ITickable, IHittable
 {
     public enum Direction
     {
         Left,Right
     }
 
-    public byte EntityId { get; set; }
+    public int EntityId { get; set; }
+    // A character is on their own side
+    public Character Player => this;
     // Not named Input, which would hide Godot's Input class inside Character
     public InputHandler InputHandler { get; private set; }
     public int PlayerIndex { get; private set; }
@@ -71,6 +74,8 @@ public partial class Character : PhysicsObject, ITickable, IEntity
     // Who this character's current state has already hit, one per hit group index of the current state.
     // Sized by the definition when configured. Written by the HitboxManager and cleared when a state is entered
     public HitGroup[] HitGroups { get; private set; }
+    // A slot for every projectile the character can have out, made when configured
+    public ProjectilePool Projectiles { get; private set; }
 
     // Called by whatever spawns the character, before it's added under the world root.
     // spawnPosition is in world space, since a character is always a root
@@ -82,6 +87,9 @@ public partial class Character : PhysicsObject, ITickable, IEntity
         // Rollback state, so made here, before the world is built, and never resized
         HitGroups = HitGroup.CreateSet(Definition.MaxHitGroups);
         PlayerIndex = playerIndex;
+        // Rollback state too. A plain Node3D holds the slots, so they move in world space instead of with the character
+        var projectileHolder = new Node3D { Name = "Projectiles" };
+        AddChild(projectileHolder);
 
         // The physics server reads these when the world is built
         shape = new Square { size = Data.Body.Size };
@@ -109,6 +117,8 @@ public partial class Character : PhysicsObject, ITickable, IEntity
         Attacks = new AttackHandler(this, InputHandler);
         Life = new LifeData(lives);
         Life.HealthDepleted += () => StateMachine.ChangeState(CharacterStateId.Dying);
+        // After the data, since the slots draw with the character's visuals
+        Projectiles = new ProjectilePool(this, projectileHolder);
         // Last, since entering the first state can use everything above
         StateMachine = new CharacterStateMachine(this, CreateStates(), CharacterStateId.Idle);
         this.direction = direction;
@@ -138,15 +148,28 @@ public partial class Character : PhysicsObject, ITickable, IEntity
     public void Tick()
     {
         StateMachine.Tick();
+        // After the state machine, so it spawns from the sprite this tick shows, the same one its boxes come from
+        SpawnProjectiles();
         // After the state machine, so it's the state physics runs in that decides
         dropsThroughPlatforms = StateMachine.CurrentState.CanDropThroughPlatforms && Attacks.ReadDirection() == StickDirection.Down;
         // An off character is out of play, so nothing moves them until they respawn
         if (!StateMachine.IsInState(CharacterStateId.Off)) Movement.Tick();
     }
 
+    // On the first tick each sprite shows, so a sprite held for several ticks spawns once
+    private void SpawnProjectiles()
+    {
+        if (!StateMachine.EnteredSprite) return;
+        foreach (var spawn in StateMachine.CurrentDefinition.SpawnsAt(StateMachine.CurrentSprite))
+        {
+            Projectiles.Spawn(spawn, SimTransform.GlobalPosition, direction);
+        }
+    }
+
     // Called by the HitboxManager at the end of a tick, after every hit for the tick has been found.
-    // Runs again when a rollback resimulates the tick, so anything done here must be rolled back state
-    public void ReceiveHit(Character attacker, HitDefinition hit)
+    // Runs again when a rollback resimulates the tick, so anything done here must be rolled back state.
+    // facing is the way whatever landed it faces: the attacker, or their projectile
+    public void ReceiveHit(Character attacker, HitDefinition hit, Direction facing)
     {
         // Already dying or off, so the hit does nothing
         if (!Life.IsAlive) return;
@@ -157,8 +180,8 @@ public partial class Character : PhysicsObject, ITickable, IEntity
         // The hit was fatal, and the character is already Dying
         if (!Life.IsAlive) return;
 
-        // Knockback is authored as if the attacker faces right. Scaled by the health left after this hit's damage
-        DMVector knockback = CalculateKnockback(hit.KnockbackFacing(attacker.direction), Life.Health, hit.KnockbackScaling);
+        // Knockback is authored as if facing right. Scaled by the health left after this hit's damage
+        DMVector knockback = CalculateKnockback(hit.KnockbackFacing(facing), Life.Health, hit.KnockbackScaling);
         lastHit.Value = new ReceivedHit { Knockback = knockback, Hitstun = CalculateHitstun(knockback) };
         // Reentered, so a hit while hurt starts it over, and the new knockback lands when its first phase ends
         StateMachine.ChangeState(CharacterStateId.Hurt, reenter: true);

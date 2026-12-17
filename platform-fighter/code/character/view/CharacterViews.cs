@@ -20,4 +20,17 @@ public static class CharacterViews
                 return null;
         }
     }
+
+    // Draws one of the character's projectiles: the character's visuals, centered on the projectile with no fallback sheet,
+    // so a projectile with no art shows nothing instead of the character. A copy, so the character's own view never changes
+    public static ICharacterView CreateProjectile(CharacterId characterId, CharacterData data)
+    {
+        if (data.Visuals.Kind != VisualKind.Sprite) return Create(characterId, data);
+        VisualData visuals = CharacterFileJson.Copy(data.Visuals);
+        visuals.Offset = DMVector.zero;
+        visuals.DefaultAnimation = null;
+        var view = new SpriteCharacterView { Name = "View" };
+        view.Configure(CharacterFiles.ResourceFolder(characterId), visuals);
+        return view;
+    }
 }
