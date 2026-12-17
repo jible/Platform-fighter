@@ -1,7 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dhbfo8o15xjrf"]
 
-[ext_resource type="Script" path="res://code/menus/IntroSplash.cs" id="1_intro"]
-[ext_resource type="Texture2D" uid="uid://bs27ci2yjxo5q" path="res://assets/shared/jibleIntro.png" id="2_sheet"]
+[ext_resource type="Script" uid="uid://b7bjuqep8x8e8" path="res://code/menus/IntroSplash.cs" id="1_intro"]
+[ext_resource type="Texture2D" uid="uid://dhj1lj71hgxxk" path="res://assets/shared/jibleIntro.png" id="2_sheet"]
+[ext_resource type="AudioStream" uid="uid://db5nndiofo5le" path="res://assets/shared/jibleIntroSlap.wav" id="3_slap"]
+[ext_resource type="AudioStream" uid="uid://bd50qay27n2vp" path="res://assets/shared/jibleIntroVoice.wav" id="4_voice"]
 
 [sub_resource type="AtlasTexture" id="frame_0"]
 atlas = ExtResource("2_sheet")
@@ -68,13 +70,13 @@ animations = [{
 }, {
 "duration": 8.0,
 "texture": SubResource("frame_8")
-} ],
-"loop": false,
+}],
+"loop": 0,
 "name": &"intro",
 "speed": 10.0
 }]
 
-[node name="IntroSplash" type="Control"]
+[node name="IntroSplash" type="Control" unique_id=2031716059]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -83,7 +85,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_intro")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=147073347]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -92,7 +94,13 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 1)
 
-[node name="Intro" type="AnimatedSprite2D" parent="."]
+[node name="Intro" type="AnimatedSprite2D" parent="." unique_id=1817273516]
 texture_filter = 1
 sprite_frames = SubResource("intro_frames")
 animation = &"intro"
+
+[node name="SlapSound" type="AudioStreamPlayer" parent="." unique_id=1686667474]
+stream = ExtResource("3_slap")
+
+[node name="VoiceSound" type="AudioStreamPlayer" parent="." unique_id=39461031]
+stream = ExtResource("4_voice")

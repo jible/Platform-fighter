@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://db5nndiofo5le"
-path="res://.godot/imported/SandSprays3.wav-8b334d28c3257b01b5529f40b93a0429.sample"
+path="res://.godot/imported/jibleIntroSlap.wav-7f58796a23b360b44b260e0bb9855f8d.sample"
 
 [deps]
 
-source_file="res://assets/shared/SandSprays3.wav"
-dest_files=["res://.godot/imported/SandSprays3.wav-8b334d28c3257b01b5529f40b93a0429.sample"]
+source_file="res://assets/shared/jibleIntroSlap.wav"
+dest_files=["res://.godot/imported/jibleIntroSlap.wav-7f58796a23b360b44b260e0bb9855f8d.sample"]
 
 [params]
 

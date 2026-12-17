@@ -10,8 +10,14 @@ public partial class IntroSplash : Control
     [Export] public float ScreenHeightFraction = 0.6f;
     // Seconds to fade to black after the animation ends.
     [Export] public float FadeOutTime = 0.4f;
+    // The frame the hand hits the jar (the yellow flash), counted from 0. The slap sound plays as it appears
+    [Export] public int SlapFrame = 4;
+    // The frame the name appears on the jar. The voice saying it plays as it appears
+    [Export] public int VoiceFrame = 8;
 
     private AnimatedSprite2D _sprite;
+    private AudioStreamPlayer _slapSound;
+    private AudioStreamPlayer _voiceSound;
     private bool _leaving;
 
     public override void _Ready()
@@ -20,6 +26,9 @@ public partial class IntroSplash : Control
         GetViewport().SizeChanged += CenterSprite;
         CenterSprite();
 
+        _slapSound = GetNode<AudioStreamPlayer>("SlapSound");
+        _voiceSound = GetNode<AudioStreamPlayer>("VoiceSound");
+        _sprite.FrameChanged += OnFrameChanged;
         _sprite.AnimationFinished += Leave;
         _sprite.Play("intro");
     }
@@ -34,6 +43,13 @@ public partial class IntroSplash : Control
         bool pressed = @event is InputEventKey or InputEventMouseButton or InputEventJoypadButton;
         if (pressed && @event.IsPressed() && !@event.IsEcho())
             Leave();
+    }
+
+    private void OnFrameChanged()
+    {
+        if (_leaving) return;
+        if (_sprite.Frame == SlapFrame) _slapSound.Play();
+        if (_sprite.Frame == VoiceFrame) _voiceSound.Play();
     }
 
     private void CenterSprite()
